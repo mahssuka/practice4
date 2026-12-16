@@ -1,4 +1,6 @@
 # Практика №4 — Фокус
+
+[Открыть Фокус](https://script.google.com/macros/s/AKfycbylw6ekZP387Wd90uX8gewJx1yG8LAPfsHlvaiOkLM0hCBGpmhGGWFuLfNjFpYBSMpU/exec)
 Мария Дмитриева
 
 О проекте
