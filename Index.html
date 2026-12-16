@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <title>Фокус — трекер привычек</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f7f2ef;
+      --paper: #fffcfa;
+      --ink: #271f38;
+      --muted: #62546f;
+      --accent: #6634a5;
+      --line: #e6d9e8;
+      --soft: #efe5ff;
+      --highlight: #ffd1b2;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+    button, select, input, textarea { font: inherit; }
+    h1, h2, p { margin: 0; }
+    h2 { font-size: 1.15rem; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .wrap { width: min(920px, calc(100% - 32px)); margin-inline: auto; }
+    .hero { padding: 28px 0 56px; background: #352150; color: #fff7ff; }
+    .masthead, .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 1.05rem; font-weight: 720; }
+    .brand-mark { width: 15px; height: 15px; border: 4px solid var(--highlight); border-radius: 50%; }
+    .hero h1 { margin-top: 20px; font-size: clamp(2.5rem, 8vw, 4.5rem); line-height: 1.06; letter-spacing: -.06em; }
+    .hero button { background: transparent; color: #fff; border: 1px solid #aa90cd; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); gap: 16px; }
+    main { padding-bottom: 36px; }
+    .totals { position: relative; margin-top: -26px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 15px; }
+    .totals div { padding: 10px 14px; }
+    .totals div + div { border-left: 1px solid var(--line); }
+    .totals dt { color: var(--muted); font-size: .88rem; }
+    .totals dd { font-size: 1.35rem; font-weight: 700; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+    .totals div:first-child dd { color: var(--accent); }
+    .panel, .totals { min-width: 0; border: 1px solid var(--line); background: var(--paper); border-radius: 13px; overflow: hidden; }
+    .panel { padding: 16px; }
+    .form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; margin: 12px 0 16px; }
+    .form select { grid-column: 1; }
+    .form button { grid-column: 2; grid-row: 1 / 3; }
+    input, select, textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid #d5c3dc; border-radius: 7px; background: #fff; color: var(--ink); }
+    button { min-height: 40px; padding: 6px 11px; border-radius: 7px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .primary { color: #fff; background: var(--accent); border: 1px solid var(--accent); font-weight: 650; }
+    .quiet { color: var(--accent); background: transparent; border: 1px solid #c8b0d7; }
+    .search-label { display: block; font-size: .88rem; font-weight: 650; margin-bottom: 5px; }
+    .search-note, .week-note { margin: 6px 0; color: var(--muted); font-size: .87rem; }
+    .habits, .weekly { padding: 0; margin: 10px 0 0; list-style: none; }
+    .habits li { border-top: 1px solid var(--line); }
+    .habit { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 9px; padding: 10px 0; cursor: pointer; }
+    .habit input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+    .habit-name, .week-name { overflow-wrap: anywhere; }
+    .habit-category { display: block; color: var(--muted); font-size: .82rem; }
+    .week-entry + .week-entry { margin-top: 12px; }
+    .week-row { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+    .week-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    progress { width: 100%; height: 9px; accent-color: var(--accent); }
+    .export-panel { margin-top: 16px; }
+    .export-panel h2 { margin-bottom: 10px; }
+    textarea { display: block; min-height: 126px; resize: vertical; margin-top: 8px; }
+    .error { margin: 0 0 14px; padding: 8px 10px; color: #7a2c39; background: #ffe2e2; border-radius: 7px; }
+    @media (max-width: 660px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="masthead">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Фокус</div>
+        <button id="refresh" type="button">Обновить</button>
+      </div>
+      <h1>План на сегодня</h1>
+    </div>
+  </header>
+  <main class="wrap">
+    <dl class="totals" aria-label="Прогресс на сегодня" aria-live="polite">
+      <div><dt>Выполнено</dt><dd id="completed">—</dd></div>
+      <div><dt>Осталось</dt><dd id="remaining">—</dd></div>
+      <div><dt>Всего</dt><dd id="total">—</dd></div>
+    </dl>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div class="grid">
+      <section class="panel" aria-labelledby="habits-heading">
+        <h2 id="habits-heading">Привычки</h2>
+        <form id="addForm" class="form">
+          <input id="name" aria-label="Название привычки" placeholder="Например, Прочитать главу" required>
+          <select id="category" aria-label="Категория">
+            <option value="">Без категории</option>
+            <option>Здоровье</option><option>Учёба</option><option>Работа</option><option>Творчество</option>
+          </select>
+          <button type="submit" class="primary">Добавить</button>
+        </form>
+        <label for="search" class="search-label">Поиск по названию</label>
+        <input id="search" type="search" placeholder="Введи часть названия" autocomplete="off">
+        <p id="searchStatus" class="search-note" role="status">Загружаем привычки…</p>
+        <ul id="habits" class="habits"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="week-heading">
+        <h2 id="week-heading">Последние 7 дней</h2>
+        <p id="weekStatus" class="week-note" role="status">Загружаем статистику…</p>
+        <ul id="weekly" class="weekly"></ul>
+      </section>
+    </div>
+
+    <section class="panel export-panel" aria-labelledby="export-heading">
+      <h2 id="export-heading">Экспорт для AI</h2>
+      <button id="export" class="quiet" type="button">Подготовить текст</button>
+      <textarea id="aiText" aria-label="Текст для AI" placeholder="Здесь появится текст с итогами" readonly></textarea>
+    </section>
+  </main>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const addForm = el('addForm');
+    let allHabits = [];
+    let loaded = false;
+    let busy = false;
+
+    function setBusy(value) {
+      busy = value;
+      document.querySelectorAll('#addForm input, #addForm select, #addForm button, #habits input, #refresh, #export')
+        .forEach((control) => { control.disabled = value; });
+    }
+
+    function showError(error) {
+      el('error').textContent = error.message || 'Не удалось выполнить запрос.';
+      el('error').hidden = false;
+    }
+
+    function request(method, args, success, failure = showError) {
+      if (busy) return;
+      el('error').hidden = true;
+      setBusy(true);
+      const runner = google.script.run
+        .withSuccessHandler((result) => {
+          setBusy(false);
+          success(result);
+        })
+        .withFailureHandler((error) => {
+          setBusy(false);
+          failure(error);
+        });
+      runner[method](...args);
+    }
+
+    function renderHabits() {
+      if (!loaded) return;
+      const query = el('search').value.trim().toLowerCase();
+      const matches = allHabits.filter((habit) => habit.name.toLowerCase().includes(query));
+      const list = el('habits');
+      el('searchStatus').textContent = query
+        ? (matches.length ? 'Найдено: ' + matches.length : 'Ничего не найдено.')
+        : (allHabits.length ? '' : 'Добавь первую привычку.');
+      list.replaceChildren();
+
+      for (const habit of matches) {
+        const item = document.createElement('li');
+        const label = document.createElement('label');
+        label.className = 'habit';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.checked = habit.done;
+        check.disabled = busy;
+        check.addEventListener('change', () => {
+          request('toggleHabit', [habit.id], refreshPanels, (error) => {
+            renderHabits();
+            showError(error);
+          });
+        });
+
+        const text = document.createElement('span');
+        text.className = 'habit-name';
+        text.textContent = habit.name;
+        if (habit.category) {
+          const category = document.createElement('span');
+          category.className = 'habit-category';
+          category.textContent = habit.category;
+          text.append(category);
+        }
+
+        label.append(check, text);
+        item.append(label);
+        list.append(item);
+      }
+    }
+
+    function renderWeek(items) {
+      const weekly = el('weekly');
+      weekly.replaceChildren();
+      el('weekStatus').textContent = items.length ? '' : 'Статистика появится после добавления привычек.';
+
+      for (const entry of items) {
+        const item = document.createElement('li');
+        item.className = 'week-entry';
+        const row = document.createElement('div');
+        row.className = 'week-row';
+        const name = document.createElement('span');
+        name.className = 'week-name';
+        name.textContent = entry.name;
+        const count = document.createElement('span');
+        count.className = 'week-count';
+        count.textContent = entry.count + '/7';
+        const bar = document.createElement('progress');
+        bar.max = 7;
+        bar.value = entry.count;
+        bar.setAttribute('aria-label', entry.name + ': ' + entry.count + ' из 7 дней');
+
+        row.append(name, count);
+        item.append(row, bar);
+        weekly.append(item);
+      }
+    }
+
+    function refreshPanels(habits) {
+      allHabits = habits;
+      loaded = true;
+      const completed = habits.filter((habit) => habit.done).length;
+      el('completed').textContent = completed;
+      el('remaining').textContent = habits.length - completed;
+      el('total').textContent = habits.length;
+      renderHabits();
+      request('getWeeklyStats', [], renderWeek, (error) => {
+        el('weekly').replaceChildren();
+        el('weekStatus').textContent = 'Не удалось загрузить статистику.';
+        showError(error);
+      });
+    }
+
+    function loadHabits() {
+      request('getHabits', [], refreshPanels, (error) => {
+        el('searchStatus').textContent = 'Не удалось загрузить привычки.';
+        el('weekStatus').textContent = 'Не удалось загрузить статистику.';
+        showError(error);
+      });
+    }
+
+    addForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      request('addHabit', [el('name').value, el('category').value], (habits) => {
+        addForm.reset();
+        el('search').value = '';
+        refreshPanels(habits);
+      });
+    });
+    el('search').addEventListener('input', renderHabits);
+    el('refresh').onclick = loadHabits;
+    el('export').onclick = () => request('exportForAI', [], (value) => { el('aiText').value = value; });
+    loadHabits();
+  </script>
+</body>
+</html>
